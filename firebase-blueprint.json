@@ -1,0 +1,348 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated platform user account with role and profile metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address (PII, owner/admin readable only)",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "fullName": {
+          "type": "string",
+          "description": "User display full name",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["VIEWER", "CREATOR", "ADMIN"],
+          "description": "Access role for viewer, creator, or admin workflows"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user record was created"
+        }
+      },
+      "required": ["uid", "email", "fullName", "role", "createdAt"]
+    },
+    "Creator": {
+      "title": "Creator",
+      "description": "Public filmmaker profile linked to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public filmmaker or collective name",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short biography of filmmaker background and regional focus",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Public path or URL to creator portrait",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "region": {
+          "type": "string",
+          "description": "Home city or region (e.g., Mansehra, Abbottabad, Hazara)",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when creator profile was registered"
+        }
+      },
+      "required": ["userId", "displayName", "bio", "avatarUrl", "region", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Curated regional cinema category.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        }
+      },
+      "required": ["name", "slug", "description"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Uploaded film record with moderation and HLS transcoding state.",
+      "type": "object",
+      "properties": {
+        "creatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "language": {
+          "type": "string",
+          "enum": ["Hindko", "Urdu", "Pashto", "Punjabi", "Shina", "Khowar", "English"]
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "rawVideoPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "hlsMasterUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"]
+        },
+        "processingStatus": {
+          "type": "string",
+          "enum": ["QUEUED", "PROCESSING", "READY", "FAILED"]
+        },
+        "processingError": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "viewCount": {
+          "type": "number"
+        },
+        "likeCount": {
+          "type": "number"
+        },
+        "watchPartyCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorId",
+        "creatorName",
+        "categoryId",
+        "categoryName",
+        "title",
+        "description",
+        "language",
+        "thumbnailUrl",
+        "rawVideoPath",
+        "hlsMasterUrl",
+        "durationSeconds",
+        "status",
+        "processingStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoLike": {
+      "title": "VideoLike",
+      "description": "One-per-user like record for an approved film.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "videoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "videoId", "createdAt"]
+    },
+    "VideoFile": {
+      "title": "VideoFile",
+      "description": "Individual HLS quality rendition generated by FFmpeg.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quality": {
+          "type": "string",
+          "enum": ["240p", "360p", "480p", "720p", "1080p"]
+        },
+        "playlistUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "bitrateKbps": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["videoId", "quality", "playlistUrl", "bitrateKbps", "width", "height", "createdAt"]
+    },
+    "AdminAction": {
+      "title": "AdminAction",
+      "description": "Immutable moderation audit entry for video approvals and rejections.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "videoTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "adminUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["APPROVED", "REJECTED"]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["videoId", "videoTitle", "adminUserId", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account documents (PII isolated to owner and admins)"
+    },
+    "/creators/{creatorId}": {
+      "schema": { "$ref": "#/entities/Creator" },
+      "description": "Public filmmaker profiles keyed by creator user UID"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Regional cinema categories for catalog browsing and upload tagging"
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/Video" },
+      "description": "Submitted films with moderation status and HLS master playlist URL"
+    },
+    "/videos/{videoId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/VideoFile" },
+      "description": "Multi-quality HLS rendition records (240p-1080p) under each video"
+    },
+    "/videos/{videoId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/VideoLike" },
+      "description": "Per-user atomic likes for approved films"
+    },
+    "/admin_actions/{actionId}": {
+      "schema": { "$ref": "#/entities/AdminAction" },
+      "description": "Immutable moderation decision log"
+    }
+  }
+}

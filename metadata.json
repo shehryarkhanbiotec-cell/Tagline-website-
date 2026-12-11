@@ -1,0 +1,8 @@
+{
+  "name": "Tagline",
+  "description": "Independent and regional cinema streaming platform starting in Pakistan's Hazara region, with multi-quality HLS streaming and creator submissions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

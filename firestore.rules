@@ -1,0 +1,340 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedSignedIn() && (
+        request.auth.token.email == 'shehryarkhancs@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.role in ['VIEWER', 'CREATOR', 'ADMIN']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCreator(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'bio', 'avatarUrl', 'region', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'bio', 'avatarUrl', 'region', 'createdAt'])
+        && isValidId(data.userId)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.bio is string && data.bio.size() >= 10 && data.bio.size() <= 600
+        && data.avatarUrl is string && data.avatarUrl.size() >= 1 && data.avatarUrl.size() <= 500
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'slug', 'description'])
+        && data.keys().hasOnly(['name', 'slug', 'description'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 60 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 240;
+    }
+
+    function currentLikeCount(data) {
+      return ('likeCount' in data && data.likeCount is number) ? data.likeCount : 0;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'creatorId', 'creatorName', 'categoryId', 'categoryName',
+          'title', 'description', 'language', 'thumbnailUrl',
+          'rawVideoPath', 'hlsMasterUrl', 'durationSeconds',
+          'status', 'processingStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'creatorId', 'creatorName', 'categoryId', 'categoryName',
+          'title', 'description', 'language', 'thumbnailUrl',
+          'rawVideoPath', 'hlsMasterUrl', 'durationSeconds',
+          'status', 'processingStatus', 'processingError', 'rejectionReason',
+          'viewCount', 'likeCount', 'watchPartyCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.creatorId)
+        && data.creatorName is string && data.creatorName.size() >= 2 && data.creatorName.size() <= 80
+        && isValidId(data.categoryId)
+        && data.categoryName is string && data.categoryName.size() >= 2 && data.categoryName.size() <= 60
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 2000
+        && data.language in ['Hindko', 'Urdu', 'Pashto', 'Punjabi', 'Shina', 'Khowar', 'English']
+        && data.thumbnailUrl is string && data.thumbnailUrl.size() >= 1 && data.thumbnailUrl.size() <= 500
+        && data.rawVideoPath is string && data.rawVideoPath.size() >= 1 && data.rawVideoPath.size() <= 500
+        && data.hlsMasterUrl is string && data.hlsMasterUrl.size() <= 500
+        && data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && data.status in ['PENDING', 'APPROVED', 'REJECTED']
+        && data.processingStatus in ['QUEUED', 'PROCESSING', 'READY', 'FAILED']
+        && (!('processingError' in data) || (data.processingError is string && data.processingError.size() <= 500))
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 500))
+        && (!('viewCount' in data) || (data.viewCount is number && data.viewCount >= 0 && data.viewCount <= 1000000000))
+        && (!('likeCount' in data) || (data.likeCount is number && data.likeCount >= 0 && data.likeCount <= 1000000000))
+        && (!('watchPartyCount' in data) || (data.watchPartyCount is number && data.watchPartyCount >= 0 && data.watchPartyCount <= 1000000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideoLike(data) {
+      return data.keys().hasAll(['userId', 'videoId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'videoId', 'createdAt'])
+        && isValidId(data.userId)
+        && isValidId(data.videoId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVideoFile(data) {
+      return data.keys().hasAll(['videoId', 'quality', 'playlistUrl', 'bitrateKbps', 'width', 'height', 'createdAt'])
+        && data.keys().hasOnly(['videoId', 'quality', 'playlistUrl', 'bitrateKbps', 'width', 'height', 'createdAt'])
+        && isValidId(data.videoId)
+        && data.quality in ['240p', '360p', '480p', '720p', '1080p']
+        && data.playlistUrl is string && data.playlistUrl.size() >= 1 && data.playlistUrl.size() <= 500
+        && data.bitrateKbps is number && data.bitrateKbps > 0 && data.bitrateKbps <= 50000
+        && data.width is number && data.width > 0 && data.width <= 7680
+        && data.height is number && data.height > 0 && data.height <= 4320
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminAction(data) {
+      return data.keys().hasAll(['videoId', 'videoTitle', 'adminUserId', 'action', 'createdAt'])
+        && data.keys().hasOnly(['videoId', 'videoTitle', 'adminUserId', 'action', 'reason', 'createdAt'])
+        && isValidId(data.videoId)
+        && data.videoTitle is string && data.videoTitle.size() >= 1 && data.videoTitle.size() <= 140
+        && isValidId(data.adminUserId)
+        && data.action in ['APPROVED', 'REJECTED']
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 500))
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private User Accounts (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (incoming().role == 'VIEWER' || (isAdmin() && incoming().role == 'ADMIN'));
+      allow update: if isVerifiedSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'fullName'])
+            && (
+              incoming().role == existing().role ||
+              (existing().role == 'VIEWER'
+                && incoming().role == 'CREATOR'
+                && existsAfter(/databases/$(database)/documents/creators/$(userId)))
+            ))
+        );
+      allow delete: if false;
+    }
+
+    // Admin Role Lookup Table
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Public Creator Profiles (no PII)
+    match /creators/{creatorId} {
+      allow get: if isValidId(creatorId);
+      allow list: if true;
+      allow create: if isVerifiedSignedIn()
+        && isValidId(creatorId)
+        && isValidCreator(incoming())
+        && incoming().createdAt == request.time
+        && (
+          (creatorId == request.auth.uid && incoming().userId == request.auth.uid) ||
+          isAdmin()
+        );
+      allow update: if isVerifiedSignedIn()
+        && isValidId(creatorId)
+        && isValidCreator(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'avatarUrl', 'region'])
+        && (isOwner(creatorId) || isAdmin());
+      allow delete: if isAdmin() && isValidId(creatorId);
+    }
+
+    // Categories Catalog
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming());
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // Videos Catalog & Moderation
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (
+        existing().status == 'APPROVED' ||
+        (isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin()))
+      );
+      allow list: if existing().status == 'APPROVED' ||
+        (isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin()));
+      allow create: if isVerifiedSignedIn()
+        && isValidId(videoId)
+        && isValidVideo(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().categoryId in ['short-films', 'documentaries', 'folk-music', 'mountain-stories', 'drama', 'cultural-archive'] ||
+          exists(/databases/$(database)/documents/categories/$(incoming().categoryId))
+        )
+        && (
+          (incoming().creatorId == request.auth.uid
+            && exists(/databases/$(database)/documents/creators/$(request.auth.uid))
+            && incoming().status == 'PENDING')
+          || isAdmin()
+        );
+      allow update: if isVerifiedSignedIn()
+        && isValidId(videoId)
+        && isValidVideo(incoming())
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'processingStatus', 'processingError', 'hlsMasterUrl', 'durationSeconds', 'updatedAt'])) ||
+          (existing().creatorId == request.auth.uid
+            && existing().status == 'PENDING'
+            && incoming().status == 'PENDING'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hlsMasterUrl', 'durationSeconds', 'processingStatus', 'processingError', 'updatedAt'])) ||
+          (existing().status == 'APPROVED'
+            && incoming().status == 'APPROVED'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
+            && (
+              (!exists(/databases/$(database)/documents/videos/$(videoId)/likes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/videos/$(videoId)/likes/$(request.auth.uid))
+                && incoming().likeCount == currentLikeCount(existing()) + 1) ||
+              (exists(/databases/$(database)/documents/videos/$(videoId)/likes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/videos/$(videoId)/likes/$(request.auth.uid))
+                && incoming().likeCount == currentLikeCount(existing()) - 1)
+            ))
+        );
+      allow delete: if isAdmin() && isValidId(videoId);
+
+      // Multi-quality HLS Renditions Subcollection
+      match /files/{fileId} {
+        allow get: if isValidId(videoId) && isValidId(fileId) && (
+          get(/databases/$(database)/documents/videos/$(videoId)).data.status == 'APPROVED' ||
+          (isSignedIn() && (
+            get(/databases/$(database)/documents/videos/$(videoId)).data.creatorId == request.auth.uid ||
+            isAdmin()
+          ))
+        );
+        allow list: if isValidId(videoId) && (
+          get(/databases/$(database)/documents/videos/$(videoId)).data.status == 'APPROVED' ||
+          (isSignedIn() && (
+            get(/databases/$(database)/documents/videos/$(videoId)).data.creatorId == request.auth.uid ||
+            isAdmin()
+          ))
+        );
+        allow create: if isVerifiedSignedIn()
+          && isValidId(videoId)
+          && isValidId(fileId)
+          && isValidVideoFile(incoming())
+          && incoming().videoId == videoId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/videos/$(videoId))
+          && (
+            get(/databases/$(database)/documents/videos/$(videoId)).data.creatorId == request.auth.uid ||
+            isAdmin()
+          );
+        allow update, delete: if isAdmin() && isValidId(videoId) && isValidId(fileId);
+      }
+
+      // Per-User Atomic Likes Subcollection
+      match /likes/{userId} {
+        allow get: if isValidId(videoId) && isValidId(userId) && isOwner(userId);
+        allow list: if isAdmin();
+        allow create: if isVerifiedSignedIn()
+          && isValidId(videoId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidVideoLike(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().videoId == videoId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/videos/$(videoId))
+          && get(/databases/$(database)/documents/videos/$(videoId)).data.status == 'APPROVED'
+          && getAfter(/databases/$(database)/documents/videos/$(videoId)).data.likeCount == currentLikeCount(get(/databases/$(database)/documents/videos/$(videoId)).data) + 1;
+        allow update: if false;
+        allow delete: if isVerifiedSignedIn()
+          && isValidId(videoId)
+          && isValidId(userId)
+          && isOwner(userId)
+          && existing().userId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/videos/$(videoId)).data.likeCount == currentLikeCount(get(/databases/$(database)/documents/videos/$(videoId)).data) - 1;
+      }
+    }
+
+    // Immutable Admin Moderation Audit Log
+    match /admin_actions/{actionId} {
+      allow get: if isValidId(actionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(actionId)
+        && isValidAdminAction(incoming())
+        && incoming().adminUserId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/videos/$(incoming().videoId));
+      allow update, delete: if false;
+    }
+
+    // Seed Sentinel Metadata
+    match /meta/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(docId)
+        && incoming().keys().hasAll(['seededAt', 'version'])
+        && incoming().keys().hasOnly(['seededAt', 'version'])
+        && incoming().seededAt is timestamp
+        && incoming().version is number;
+      allow delete: if false;
+    }
+  }
+}
